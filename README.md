@@ -175,3 +175,7 @@ These are accepted trade-offs, not bugs to be found later.
 
 `res/font/luckiest_guy.ttf` (Apache License 2.0) and `res/font/comfortaa_variable.ttf` (SIL Open Font License 1.1) come
 from Google Fonts. Their licences are in `licenses/`.
+
+<div align="center">
+  <img src="docs/turtle.svg" alt="Walking turtle" width="600">
+</div>
