@@ -36,7 +36,7 @@ over Bluetooth and both phones end up with the same tasks. There is no server, n
 
 ## Key features
 
-All of the following are implemented in the code (see [Verification notes](#verification-notes) for how this was checked).
+All of the following are implemented in the code.
 
 | Area | What the app does |
 | --- | --- |
@@ -67,7 +67,6 @@ All of the following are implemented in the code (see [Verification notes](#veri
 ### Who may do what
 
 The repository layer checks these rules itself, from its own data, regardless of what a screen shows
-(`rules/Authorization.kt`).
 
 | Role | Allowed |
 | --- | --- |
