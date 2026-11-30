@@ -1,5 +1,9 @@
+<div align="center">
+
 # ·˚𓆉 ༘₊· Liveroo ·˚𓆉 ༘₊· 
-An Android group task app
+<i> <b> An Android group task app </b></i> 
+
+</div>
 
 Kotlin + Jetpack Compose + Room + Classic Bluetooth (RFCOMM). Groups share tasks phone to phone with no server.
 Built from the approved **Liveroo UI/UX Screen Specification** (C1–C23, P1–P19, T1–T16).
