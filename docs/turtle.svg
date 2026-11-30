@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 80" width="600" height="80" role="img" aria-label="A turtle walking across the page">
+  <!-- ground line -->
+  <line x1="10" y1="68" x2="590" y2="68" stroke="#9ad6c5" stroke-width="2" stroke-dasharray="2 8" stroke-linecap="round"/>
+
+  <!-- whole turtle walks left to right, then loops -->
+  <g>
+    <animateTransform attributeName="transform" type="translate" values="-70,0; 620,0" dur="14s" repeatCount="indefinite"/>
+
+    <!-- bobbing body -->
+    <g>
+      <animateTransform attributeName="transform" type="translate" values="0,0; 0,-2; 0,0" dur="0.8s" repeatCount="indefinite"/>
+
+      <!-- back legs (darker) -->
+      <g transform="translate(20,50)">
+        <rect x="-4" y="0" width="9" height="14" rx="4" fill="#2a9d7f">
+          <animateTransform attributeName="transform" type="rotate" values="-18 0 0; 18 0 0; -18 0 0" dur="0.8s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <g transform="translate(46,50)">
+        <rect x="-4" y="0" width="9" height="14" rx="4" fill="#2a9d7f">
+          <animateTransform attributeName="transform" type="rotate" values="18 0 0; -18 0 0; 18 0 0" dur="0.8s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+
+      <!-- tail -->
+      <path d="M8 44 L-2 47 L8 50 Z" fill="#3dbf9b"/>
+
+      <!-- head and neck -->
+      <rect x="54" y="34" width="14" height="10" rx="5" fill="#3dbf9b"/>
+      <circle cx="68" cy="37" r="9" fill="#3dbf9b"/>
+      <circle cx="71" cy="35" r="2" fill="#12372e"/>
+      <path d="M69 41 Q72 43 75 41" stroke="#12372e" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+
+      <!-- shell -->
+      <ellipse cx="33" cy="40" rx="28" ry="18" fill="#52c7a5" stroke="#2a9d7f" stroke-width="2"/>
+      <path d="M15 40 Q33 26 51 40" stroke="#2a9d7f" stroke-width="2" fill="none"/>
+      <path d="M33 22 L33 58 M20 30 L46 50 M46 30 L20 50" stroke="#2a9d7f" stroke-width="1.5" fill="none" opacity="0.6"/>
+
+      <!-- front legs (lighter) -->
+      <g transform="translate(26,50)">
+        <rect x="-4" y="0" width="9" height="14" rx="4" fill="#3dbf9b">
+          <animateTransform attributeName="transform" type="rotate" values="18 0 0; -18 0 0; 18 0 0" dur="0.8s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+      <g transform="translate(52,50)">
+        <rect x="-4" y="0" width="9" height="14" rx="4" fill="#3dbf9b">
+          <animateTransform attributeName="transform" type="rotate" values="-18 0 0; 18 0 0; -18 0 0" dur="0.8s" repeatCount="indefinite"/>
+        </rect>
+      </g>
+    </g>
+  </g>
+</svg>
