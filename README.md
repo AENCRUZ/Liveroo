@@ -5,176 +5,292 @@
 
 </div>
 
-Kotlin + Jetpack Compose + Room + Classic Bluetooth (RFCOMM). Groups share tasks phone to phone with no server.
-Built from the approved **Liveroo UI/UX Screen Specification** (C1–C23, P1–P19, T1–T16).
+**Group task management that works without internet or a server.** Liveroo is an Android app where a group shares and
+tracks tasks by syncing phone to phone over Bluetooth.
 
-## Open it
+Group 4 · CS312 final project · Android (Kotlin, Jetpack Compose, Room, Classic Bluetooth)
 
-1. In Android Studio choose **File → Open** and select the `Liveroo` folder (the one with `settings.gradle.kts`).
-2. Let Gradle sync (Gradle 8.9, AGP 8.7.3, Kotlin 2.0.21, JDK 17 or newer).
-3. Run on **two real Android phones** (Android 8.0 / API 26 or newer). The emulator can't do Bluetooth discovery or RFCOMM.
+---
 
-There is no `gradlew` script in the repository. From a command line, run `gradle wrapper` once if you want one.
+## Overview
 
-## Run the tests
+### The problem
+
+Most task and project apps assume everyone has a reliable internet connection and an account on a cloud service. That
+fails in places where connectivity is poor or absent (a field trip, a campus event, a rural site) and for groups who
+don't want to set up accounts or hand their data to a server.
+
+### The idea
+
+Liveroo keeps every group's data **on the members' own phones**. When two groupmates are near each other, they sync
+over Bluetooth and both phones end up with the same tasks. There is no server, no account and no internet requirement.
+
+### Objectives
+
+- Let a group create, assign and track tasks fully offline.
+- Share a group's data between nearby phones over Bluetooth.
+- Make phones that edited independently converge on the same result, with clear rules about who can change what.
+- Keep a dropped connection from leaving a half-finished change.
+
+---
+
+## Key features
+
+All of the following are implemented in the code (see [Verification notes](#verification-notes) for how this was checked).
+
+| Area | What the app does |
+| --- | --- |
+| **Groups** | Create a group, list your groups, view members and per-status progress (To Do / In Progress / Done). |
+| **Tasks** | The leader creates, edits, deletes and assigns tasks. Status is To Do, In Progress or Done. A **My Tasks** tab lists everything assigned to you across all groups. |
+| **Invitations** | The leader invites a nearby phone over Bluetooth. The invitee sees the invite and accepts or declines. |
+| **Bluetooth sync** | Two phones exchange group data directly (one phone at a time) and merge it. A "Not yet synced" indicator shows what hasn't reached anyone yet. |
+| **Leadership transfer** | The leader hands the group to another member. The new leader must be nearby and agree on their own phone. |
+| **Leaving a group** | A member can leave. A leader must transfer leadership first. |
+| **Offline first** | Everything is saved locally and works with no connection. |
+| **Identity** | First launch asks for a display name; the app generates a unique user ID on the phone. No sign-up. |
+| **Appearance** | In-app dark mode switch in Settings (light by default). |
+
+---
+
+## How it works
+
+### A typical workflow
+
+1. **Set up** – Open the app, grant the Bluetooth ("Nearby devices") permission, make sure Bluetooth is on, and enter a
+   display name.
+2. **Create a group** – You become its leader. Add tasks and assign them to members.
+3. **Invite people** – Leader opens *Invite members*; the other person opens *Join a group* and accepts.
+4. **Work offline** – Everyone edits what they are allowed to edit. Changes are marked "Not yet synced".
+5. **Sync** – Two groupmates open the **Sync** tab and tap **Start Sync**. One taps the other in the list, the other
+   taps **Allow**. Both phones then show the same data.
+
+### Who may do what
+
+The repository layer checks these rules itself, from its own data, regardless of what a screen shows
+(`rules/Authorization.kt`).
+
+| Role | Allowed |
+| --- | --- |
+| **Leader** | Create, edit, delete and assign tasks (only to active members); invite members; change the status of any task; transfer leadership. |
+| **Assigned member** | Change the status of their own task, and nothing else. |
+| **Other members** | Read the group; leave it. |
+
+Other rules: a leader cannot leave without transferring leadership first. A leader who is the only member can **delete
+the group from this phone only**, which does not delete it on any other phone.
+
+### Bluetooth sync, in plain words
+
+Sync is **one-to-one**: one phone at a time. Nothing is applied until **both** phones have confirmed they received
+everything, so a dropped connection before that point changes nothing.
+
+1. The phones swap a `Hello` (who they are, which groups they hold, the app's protocol version).
+2. Only groups both phones hold, and where each side's own data shows the other as an active member, are exchanged. A
+   group where the other person has already left only gets a departure confirmation. Other groups are skipped and the
+   skipped person is told to sync with the group leader first.
+3. Each phone sends its data for those groups, then an `Ack`.
+4. After both acks, each phone applies the merge in one database transaction and clears "Not yet synced" for groups both
+   sides merged.
+
+Invitations and leadership transfers use the same connection, with extra consent steps. The invited person stores the
+group first and the leader adds them as a member only after that confirmation, so a failed invite leaves no ghost
+member. A leadership transfer is recorded only if the whole sync finishes.
+
+### How edits merge
+
+Each task is stored as separate "registers" (title and description, assignee, deletion, status), each with its own
+version. They merge independently, so a rename on one phone and a status change on another both survive.
+
+- Leader-only fields (title, description, assignee, deletion) count only if written by the leader of that period.
+- **Deletion wins** over concurrent edits.
+- A status counts if written by the leader or the current assignee.
+- Leaving a group unassigns your tasks on every phone.
+- Each group keeps a chain of its leaders so phones that missed a handover can learn it from any groupmate.
+
+The full design, reasoning and accepted trade-offs are in [`docs/MERGE_SPEC.md`](docs/MERGE_SPEC.md).
+
+---
+
+## Architecture
+
+Single Android module, `app`, package `com.group4.liveroo`, with a simple manual dependency container
+(`AppContainer` in `LiverooApp.kt`).
+
+```
+UI (Jetpack Compose screens)
+        │
+LiverooRepository ── enforces permissions, merges incoming data
+   │        │                │
+ rules/   Room database    sync/ + bluetooth/
+ (pure     (local SQLite)   (message protocol + RFCOMM sockets)
+ Kotlin)
+```
+
+| Layer | Details |
+| --- | --- |
+| **UI** | Jetpack Compose, Material 3, Navigation Compose. 18 screens, bottom tabs for Groups / My Tasks / Sync. |
+| **Data** | Room database `liveroo.db` (version 1) with tables `groups`, `members`, `tasks`, `known_devices`. Identity (display name and generated user ID) is in Preferences DataStore. The dark-mode choice is in its own SharedPreferences file and is never synced. |
+| **Rules** | `rules/` holds pure Kotlin (no Android) logic for permissions, task merging, the leadership chain, invites and sync scope. This is what makes the heavy JVM testing possible. |
+| **Bluetooth** | `BluetoothController`: discovery, permission checks, and RFCOMM connect/accept over **Classic Bluetooth** using one fixed app UUID. The accept step times out after 120 s. |
+| **Sync protocol** | `SyncManager` and `SyncProtocol`: JSON messages (kotlinx.serialization), each with a 4-byte length prefix. Protocol version is 2; phones on different versions refuse to sync ("Update Liveroo on both phones."). |
+
+### Technologies
+
+Kotlin 2.0.21 · Jetpack Compose (BOM 2024.12.01) · Material 3 · Navigation Compose 2.8.5 · Room 2.6.1 (KSP) ·
+Preferences DataStore 1.1.1 · kotlinx.serialization 1.7.3 · Android Gradle Plugin 8.7.3 · Gradle 8.9 · Java 17.
+Tests: JUnit 4, Robolectric, kotlinx-coroutines-test.
+
+Android: `minSdk` 26 (Android 8.0), `targetSdk`/`compileSdk` 35.
+
+---
+
+## Getting started
+
+### Requirements
+
+- Android Studio with JDK 17 or newer.
+- **Two real Android phones** (Android 8.0 / API 26 or newer). The emulator cannot do Bluetooth discovery or RFCOMM, so
+  syncing can't be demonstrated on it.
+
+### Install and run
+
+1. In Android Studio choose **File → Open** and select the `Liveroo` folder (the one containing `settings.gradle.kts`).
+2. Let Gradle sync.
+3. Run the `app` configuration on each phone.
+
+The repository contains `gradle/wrapper/gradle-wrapper.properties` (Gradle 8.9) but **no `gradlew` script or wrapper
+JAR**. Android Studio handles this itself. From a terminal, install Gradle 8.9 and run `gradle wrapper` once to
+generate one.
+
+### Run the tests
 
 ```
 gradle testDebugUnitTest
 ```
 
-Real-device testing status is tracked in [`docs/REAL_DEVICE_TESTING.md`](docs/REAL_DEVICE_TESTING.md).
+> These commands are standard Gradle tasks, but they were **not executed while writing this README** (no Gradle
+> installation was available in the environment used). The first test run downloads Robolectric's Android jar.
 
-The unit tests run on the JVM (Robolectric, no phone needed). They include whole-conversation tests between simulated
-phones, each with its own database, and randomized runs where 3 and 4 phones edit, hand over leadership, leave, return
-and sync in random order and must end up identical. The first run downloads Robolectric's Android jar.
+### Permissions
 
-## Where things are
+On Android 12+ the app asks for **Nearby devices** (`BLUETOOTH_SCAN`, `BLUETOOTH_ADVERTISE`, `BLUETOOTH_CONNECT`). On
+Android 11 and lower it asks for location permission, which Android requires for Bluetooth discovery. The app does not
+back up its data (`allowBackup="false"`).
 
-| Folder | What's in it |
-| --- | --- |
-| `ui/theme`, `ui/components` | Colours, type scale, scaffold, banners, task rows, refusal messages |
-| `ui/screens` | All 18 screens (S01–S18), grouped by area |
-| `ui/nav` | Routes and the NavHost |
-| `data/local` | Room tables (groups, members, tasks, known devices) and queries |
-| `data/model` | The task "registers", versions and leadership chain stored and sent |
-| `data/LiverooRepository.kt` | All reads and writes. Enforces who may do what, merges what a groupmate sent |
-| `data/Materialize.kt` | Builds the task rows the screens read from the registers |
-| `data/prefs` | Display name + generated user ID (C16, T3) |
-| `rules` | **Pure rules, no Android**: permissions, merge order, leadership chain, handover and invite checks, sync scope |
-| `bluetooth` | Permissions (T2), discovery, visibility, RFCOMM connect/accept |
-| `sync` | Message format (JSON with length prefix), the sync / invite / handover handshakes |
-| `docs/MERGE_SPEC.md` | The design the merge and sync follow, with the reasoning and the accepted trade-offs |
+---
 
-## Screen map
+## Project structure
 
-| Spec | Composable | File |
+```
+app/src/main/java/com/group4/liveroo/
+├── LiverooApp.kt, MainActivity.kt      App entry point and dependency container
+├── ui/
+│   ├── theme/                          Colours, type, dimensions, light/dark theme
+│   ├── components/                     Shared widgets, floating tab bar, refusal messages
+│   ├── screens/                        Onboarding, Group, Task, Bluetooth (sync/invite/join), Settings
+│   └── nav/                            Routes and NavHost
+├── data/
+│   ├── LiverooRepository.kt            All reads and writes; permission checks; merging
+│   ├── Materialize.kt                  Builds task rows from registers
+│   ├── local/                          Room entities, DAOs, database
+│   ├── model/                          Task registers, versions, leadership chain
+│   └── prefs/                          Display name + generated user ID
+├── rules/                              Pure rules: permissions, merge, leadership, invites, sync scope
+├── bluetooth/                          Permissions, discovery, RFCOMM connect/accept
+└── sync/                               Message protocol, sync / invite / handover handshakes
+app/src/test/                           JVM unit tests (181 @Test methods)
+docs/                                   Merge spec, real-device test log, redesign handoff notes
+licenses/                               Font licences
+```
+
+Documents in `docs/`: [`MERGE_SPEC.md`](docs/MERGE_SPEC.md) (merge and sync design),
+[`REAL_DEVICE_TESTING.md`](docs/REAL_DEVICE_TESTING.md) (hardware test status),
+[`REDESIGN_HANDOFF.md`](docs/REDESIGN_HANDOFF.md) and [`REDESIGN_ADDENDUM_01.md`](docs/REDESIGN_ADDENDUM_01.md) (UI
+redesign notes).
+
+---
+
+## Testing
+
+**Automated tests.** The source contains **181 unit tests** (counted from `@Test` annotations; not re-run when this README
+was written). They run on the JVM with Robolectric, no phone needed, and include:
+
+- whole-conversation tests between simulated phones, each with its own database, connected over in-memory or loopback
+  streams instead of Bluetooth;
+- randomized scenarios where several phones edit, hand over leadership, leave, return and sync in random order and must
+  end up identical;
+- tests for permissions, merge rules, invitations, leadership transfer and the message format.
+
+**Real devices.** Automated tests cannot cover real Bluetooth. According to
+[`docs/REAL_DEVICE_TESTING.md`](docs/REAL_DEVICE_TESTING.md), a first round on two phones (reported by the project
+owner on 2026-11-24) found that install, launch and basic group functionality worked. Phone models and which flows
+were exercised were **not recorded**. The following have **not been tested** on hardware: a third phone, connection
+interruptions, reconnection after failure, syncing after being offline, and different Android versions.
+
+---
+
+## Known issues
+
+### Confirmed bugs
+
+| # | Issue | Evidence |
 | --- | --- | --- |
-| S01 Splash | `SplashScreen` | OnboardingScreens.kt |
-| S02 Permissions (with Skip, P19) | `PermissionsScreen` | OnboardingScreens.kt |
-| S03 Bluetooth off | `BluetoothOffScreen` | OnboardingScreens.kt |
-| S04 Name setup | `NameSetupScreen` | OnboardingScreens.kt |
-| S05 Groups list + "+ Group" sheet | `GroupsScreen` | GroupScreens.kt |
-| S06 Create group | `CreateGroupScreen` | GroupScreens.kt |
-| S07 Group detail (leader / member / left) | `GroupDetailScreen` | GroupScreens.kt |
-| S08 Members and progress | `MembersScreen` | GroupScreens.kt |
-| S09 Invite members | `InviteScreen` | BluetoothScreens.kt |
-| S10 Join a group | `JoinScreen` | BluetoothScreens.kt |
-| S11 Transfer leadership | `TransferScreen` | GroupScreens.kt |
-| S12 Group settings (leave, delete from this phone) | `GroupSettingsScreen` | GroupScreens.kt |
-| S13 Task detail (3 role variants) | `TaskDetailScreen` | TaskScreens.kt |
-| S14 Create / edit task | `TaskFormScreen` | TaskScreens.kt |
-| S15 Sync + transfer mode | `SyncScreen` | BluetoothScreens.kt |
-| S16 Sync result | `SyncResultScreen` | BluetoothScreens.kt |
-| S17 Settings | `SettingsScreen` | SettingsScreen.kt |
-| S18 My Tasks | `MyTasksScreen` | TaskScreens.kt |
+| 1 | **Rotating the device screen interrupts Bluetooth syncing.** The sync is cancelled and the user has to start again. | Reported by the team as an unresolved bug, and consistent with the code: `MainActivity` has no orientation lock or `configChanges` handling, so rotation recreates the activity. The Sync screen's cleanup (`DisposableEffect` in `BluetoothScreens.kt`) then stops discovery, closes the listening socket and cancels the running sync jobs, and the screen state is held in `remember` rather than saved. The Invite and Join screens use the same cleanup pattern, so they are likely affected too; this has **not been tested**. We did not reproduce this while writing the README. |
+| 2 | **No automatic retry.** After a failure the user must tap Try again. | `TODO(T8)` in `SyncManager.kt`; "Try again" buttons in the Bluetooth screens. |
+| 3 | **No read timeouts.** A phone waiting for a reply can wait indefinitely if the other phone goes silent. | `Wire.receive` blocks on the socket with no timeout. Only the listen/accept step has one (120 s). |
+| 4 | **Changed display name is not sent to groupmates.** Settings says "A new name reaches groupmates on your next sync", but it does not yet. | `TODO` marked P10 in `SettingsScreen.kt`. |
+| 5 | **Join screen after a declined invite** shows "Ready to join" again, but the phone is no longer listening. | Code path in `JoinScreen`: the declined outcome sets the waiting state without listening again. Read from code, not tested on a device. |
+| 6 | **Android 10–11 discovery needs the system Location switch on**, and the app does not check or warn. | Documented in the previous README and `docs/REAL_DEVICE_TESTING.md`; no check found in the code. Not tested on those versions. |
 
-## Who may do what
+### Accepted limitations (by design, so far)
 
-The repository enforces these itself, from its own data, whatever the screens show.
-
-- **The leader** creates, edits and deletes tasks, assigns them (to active members only), invites people, and can
-  change the status of any task.
-- **The assigned member** can change the status of their own task, and nothing else.
-- Other members can't change tasks. Members can leave, but **a leader must transfer leadership before leaving**.
-- A leader who is the **only member** can't transfer, so they may **delete the group from this phone**. This is local
-  only: other phones that have the group keep their copy, and anything not yet synced is lost.
-
-## How sync works
-
-One phone at a time (C14). Both people tap **Start Sync**; one taps the other in the list.
-
-1. The phones swap a `Hello` (who they are, which groups they have, the app's protocol version).
-2. **Which groups take part.** A group is exchanged only if both phones have it and *each side's own data* shows the
-   other as an active member. A group where the other person has already left only gets a departure confirmation, with
-   no group data. Any other group is skipped, and the skipped person is told: *"This group wasn't synced because the
-   other device doesn't recognize you as an active member. Sync with the group leader first."*
-3. Both send their data for the groups taking part, then an `Ack` that lists the groups they merged.
-4. **Only after both acks** does each phone apply everything in one database transaction: merge, clear "Not yet
-   synced" for groups both sides merged, and (for a handover) record the new leader. The checks run again on the merged
-   data, and if they fail nothing at all is applied.
-
-### How edits merge
-
-Every task keeps separate pieces, each with its own version (who wrote it, under which leader, when):
-title and description, assignee, deletion, and status. Pieces merge independently, so a rename and a status change made
-apart both survive, in any order, on every phone.
-
-- Leader-only pieces count only if they were written by the leader of the period they were written in. A member can't
-  forge a rename, reassignment or deletion.
-- **Deletion wins** over any concurrent edit, and stays.
-- A status counts if the leader or the current assignee wrote it. A status written by the previous assignee without
-  knowing about a reassignment is discarded and the leader's last-seen status shows.
-- **Leaving unassigns your tasks** on every phone, worked out from the departure, not written separately. Being added
-  back later does not give the old tasks back.
-
-### Leadership transfers
-
-The new leader must be nearby, and must **explicitly agree** on their own phone. Both phones check the same facts
-(the sender leads, the group is up to date on both, the new leader is an active member, the new leader answered) and
-record the identical entry, so leadership moves only if the sync finishes. A wrong phone is refused before it is ever
-asked. Each group keeps a chain of its leaders; phones that weren't there learn the change from any groupmate.
-
-### Invitations
-
-The invited person stores the group first and confirms. The leader writes the new member **only after that
-confirmation**, so a failed invitation leaves no ghost member. Inviting someone who already has the group is refused,
-except that a leader can re-invite a member whose last confirmation was lost: nothing is asked and nothing is
-overwritten.
-
-## Known limitations
-
-These are accepted trade-offs, not bugs to be found later.
-
-- **Not secure against a malicious phone.** Identities are self-asserted: a phone says who it is and nothing proves it.
-  Leadership changes relayed through a third phone are accepted on trust. A phone that lies about identity can mislead
-  its groupmates. There is no cryptographic authentication.
-- **Phone clocks.** Versions use each phone's clock. Within one leader's period, a phone with a wrong clock can win or
-  lose a tie it shouldn't. A new leader's work always outranks an old leader's, whatever the clocks say.
-- **Two phones can't commit at the same instant over Bluetooth.** If the last message of a sync, handover or
-  invitation is lost, one side may have applied it and the other not, until the next sync. "A dropped connection changes
-  nothing" holds until both acks are exchanged, not after.
-- **Competing handovers.** If a handover's last message is lost and the old leader then hands over again, the group has
-  two leaders for a moment. Every phone then settles on one, chosen by the earlier timestamp (then the smaller user ID).
-  This is a timestamp rule, not proof of which handover really finished first. Work the losing leader did meanwhile is
-  discarded everywhere else, and tasks created entirely under the losing branch stay on that leader's own phone.
-- **A late edit from a former leader** that reaches a phone only after it learned the handover can be refused. This is
-  believed rare because the former leader's data reaches the new leader during the handover itself.
-- **Members' own details aren't authenticated.** Anyone can claim to have renamed or removed a member row; Phase 1
-  doesn't check who wrote them.
-- **A forged status** by a member who isn't assigned can hide a valid one, in which case the leader's last-seen status
-  shows. It can never set an arbitrary value.
-- **Reassigned back and forth.** If a task goes A → B → A while A's status update is still in flight, that update can be
-  lost.
-- **"Not yet synced" means "not synced with anyone yet"**, cleared after the first confirmed groupmate, not per person.
-- **Leaving needs a phone that knows you.** A departure completes only with a groupmate who merged it or already had it.
-  Until then the group stays on your phone, read-only.
-- **Deleting a group from this phone doesn't delete it anywhere else.** There is no way to delete a group for everyone.
-- **Both phones must run the same version of the app.** Different versions refuse to sync ("Update Liveroo on both
-  phones") and don't exchange anything.
+- **Not secure against a malicious phone.** Identities are self-asserted and nothing is cryptographically authenticated.
+- **Phone clocks matter.** Versions use each phone's clock; a wrong clock can win or lose a tie within one leader's
+  period.
+- **No atomic commit over Bluetooth.** If the very last message of a sync, handover or invitation is lost, one phone may
+  have applied it and the other not until the next sync.
+- **Competing leadership handovers** can briefly produce two leaders; every phone then settles on one by earlier
+  timestamp. Work done under the losing branch is discarded on other phones.
+- **A late edit from a former leader** that arrives after a phone learned of the handover can be refused.
+- **Group members' own details (names, removal) are not authenticated** per author.
+- **Reassigning A → B → A** while A's status update is in flight can lose that update.
+- **"Not yet synced"** is cleared after the first confirmed groupmate, not per person.
+- **Leaving needs a phone that knows you.** Until a groupmate confirms your departure, the group stays read-only on your
+  phone.
+- **Deleting a group is local only.** There is no delete-for-everyone.
+- **Both phones must run the same protocol version.**
 - **No cloud backup.** Everything lives on the phones, so sync often.
 
-## Still to do (marked `TODO` in the code)
+Details and reasoning for these are in [`docs/MERGE_SPEC.md`](docs/MERGE_SPEC.md).
 
-- **T8** – automatic retries with backoff ("Retrying (2 of 3)").
-- **T15** – secure vs insecure RFCOMM (insecure skips the pairing-code dialog).
-- **P10** – send a changed display name in the next sync. The Settings screen already says it does; it doesn't yet.
-- **Join screen** – after a declined invitation it goes back to "Ready to join", but the phone is no longer listening.
-- **Lint** reports one error that was already in the starter project: the manifest asks for fine location without coarse
-  location (needed only on Android 10–11), which lint flags. It also reports 46 warnings (mostly outdated library
-  versions, no app icon, no data-extraction rules). The error is not fixed because changing permissions deserves its own
-  decision.
-- The release build works (an unsigned APK).
-- **Real-device testing is in progress, not complete.** A first round on two phones passed (install, launch and basic group
-  functionality, reported 2026-11-24). Still to do: a third phone, connection interruptions, reconnection, and syncing
-  after being offline. See `docs/REAL_DEVICE_TESTING.md` for the status, the next recommended test and a results log.
-- **Known and not fixed** (found before Phase 1 and outside its scope): rotating the screen during a sync cancels it;
-  reads have no timeout, so a phone can wait indefinitely if the other goes silent; on Android 10–11 discovery needs the
-  system Location switch on, and the app doesn't check for it.
+### Not yet verified
+
+- Whether the release build still builds and what lint reports. The previous README stated an unsigned release build
+  works and listed lint results, but this could not be re-checked. Note that release builds currently have
+  minification turned off (`isMinifyEnabled = false`).
+- Behaviour on real hardware beyond the basic two-phone round described above.
+
+---
+
+## Future improvements
+
+These are ideas and open items, not commitments or implemented features.
+
+- Fix the screen-rotation bug (for example by running the Bluetooth session independent of the screen lifecycle, or
+  handling the configuration change). `AppContainer` already has an app-level scope intended for this.
+- Add read timeouts and automatic retry with backoff (T8).
+- Choose between secure and insecure RFCOMM to control the pairing-code dialog (`TODO(T15)`).
+- Send display-name changes in the next sync (P10).
+- Complete real-device testing: third phone, interruptions, reconnection, offline sync, Android 10–11 versus 12+.
+- Authentication of phones and members (currently out of scope).
+
+---
 
 ## Fonts
 
-`res/font/luckiest_guy.ttf` (Apache License 2.0) and `res/font/comfortaa_variable.ttf` (SIL Open Font License 1.1) come
-from Google Fonts. Their licences are in `licenses/`.
+`res/font/luckiest_guy.ttf` (Apache License 2.0), `res/font/comfortaa_variable.ttf` (SIL Open Font License 1.1) and the
+Nunito fonts (SIL Open Font License) come from Google Fonts. Licences are in `licenses/`.
+
+---
 
 <div align="center">
 
