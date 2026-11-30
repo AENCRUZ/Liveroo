@@ -177,5 +177,15 @@ These are accepted trade-offs, not bugs to be found later.
 from Google Fonts. Their licences are in `licenses/`.
 
 <div align="center">
+
+### 🐢 Contributors
+
+**Cruzat, Angelyn A.**<br>
+**Dichoso, Coleen B.**<br>
+**Larga, Erika Ysobelle U.**
+
+</div>
+
+<div align="center">
   <img src="docs/turtle.svg" alt="Walking turtle" width="600">
 </div>
