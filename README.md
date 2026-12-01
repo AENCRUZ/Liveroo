@@ -1,7 +1,7 @@
 <div align="center">
 
 # ·˚𓆉 ༘₊·  LIVEROO!  ·˚𓆉 ༘₊· 
-<i> <b> An offline campus group Android app using Bluetooth </b></i> 
+<i> <b> An offline campus group Android app using Bluetooth. </b></i> 
 
 </div>
 
