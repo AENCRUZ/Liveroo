@@ -142,6 +142,23 @@ Android: `minSdk` 26 (Android 8.0), `targetSdk`/`compileSdk` 35.
 
 ---
 
+## Mobile computing principles
+
+The main mobile computing ideas Liveroo is built on, and where each one lives in the code. Paths are relative to
+`app/src/main/java/com/group4/liveroo/`.
+
+| Principle | How Liveroo applies it | Where in the code |
+| --- | --- | --- |
+| **Offline-first / local data** | Every group, member and task is saved on the phone in a Room (SQLite) database, so the app works fully with no internet. Identity is a UUID generated on the phone, with no account or server. | [`data/local/LiverooDatabase.kt`](app/src/main/java/com/group4/liveroo/data/local/LiverooDatabase.kt), [`data/local/Entities.kt`](app/src/main/java/com/group4/liveroo/data/local/Entities.kt), [`data/prefs/IdentityStore.kt`](app/src/main/java/com/group4/liveroo/data/prefs/IdentityStore.kt) (`ensureId`) |
+| **Peer-to-peer ad hoc networking** | Phones discover each other and connect directly over Classic Bluetooth RFCOMM, with no router, server or mobile data. | [`bluetooth/BluetoothController.kt`](app/src/main/java/com/group4/liveroo/bluetooth/BluetoothController.kt) (`startDiscovery`, `connect`, `acceptOne`) |
+| **Opportunistic sync and eventual consistency** | Changes are made offline and marked "Not yet synced" (`dirty`). When two groupmates meet, they swap data, and each task's fields (registers) merge independently with versions, so every phone ends up with the same result. | [`sync/SyncManager.kt`](app/src/main/java/com/group4/liveroo/sync/SyncManager.kt) (`initiateSync`, `respond`), [`rules/TaskRules.kt`](app/src/main/java/com/group4/liveroo/rules/TaskRules.kt) (`mergeTask`), [`data/model/Registers.kt`](app/src/main/java/com/group4/liveroo/data/model/Registers.kt), [`data/LiverooRepository.kt`](app/src/main/java/com/group4/liveroo/data/LiverooRepository.kt) (`merge`, `markClean`) |
+| **Handling intermittent connectivity** | Nothing is applied until both phones have sent an `Ack`, and the merge is written in one database transaction, so a dropped connection changes nothing. The two phones must also run the same protocol version. | [`sync/SyncManager.kt`](app/src/main/java/com/group4/liveroo/sync/SyncManager.kt) (Hello → Data → Ack → commit), [`data/LiverooRepository.kt`](app/src/main/java/com/group4/liveroo/data/LiverooRepository.kt) (`commitSync`, `withTransaction`), [`sync/SyncProtocol.kt`](app/src/main/java/com/group4/liveroo/sync/SyncProtocol.kt) (`Wire`, `PROTOCOL_VERSION`) |
+| **Consent, access control and privacy** | A sync only happens when the other person accepts the "wants to sync" request. The repository checks roles itself (leader / assigned member / member) on every write and every incoming merge. Data stays on the phones (`allowBackup="false"`), and the Bluetooth link uses secure (paired) RFCOMM. | [`rules/Authorization.kt`](app/src/main/java/com/group4/liveroo/rules/Authorization.kt) (`Authz`), [`rules/SyncScope.kt`](app/src/main/java/com/group4/liveroo/rules/SyncScope.kt), [`rules/LeadershipChain.kt`](app/src/main/java/com/group4/liveroo/rules/LeadershipChain.kt), [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml) |
+| **Runtime permissions and device context** | Asks for Nearby devices (Android 12+) or location (Android 11 and lower), offers to turn Bluetooth on, and requests visibility only when needed. | [`ui/screens/BluetoothScreens.kt`](app/src/main/java/com/group4/liveroo/ui/screens/BluetoothScreens.kt) (`rememberLauncherForActivityResult`, `ACTION_REQUEST_ENABLE`, `ACTION_REQUEST_DISCOVERABLE`), [`bluetooth/BluetoothController.kt`](app/src/main/java/com/group4/liveroo/bluetooth/BluetoothController.kt) (`BtPermissions`) |
+| **Battery and resource awareness** | Discovery runs only after the user taps Start Sync, stops before connecting, and stops when the screen closes. Listening for a connection times out after 120 s. Bluetooth work runs off the main thread. | [`bluetooth/BluetoothController.kt`](app/src/main/java/com/group4/liveroo/bluetooth/BluetoothController.kt) (`stopDiscovery`, `cancelDiscovery` in `connect`, `acceptOne(timeoutMs = 120_000)`, `Dispatchers.IO`), [`ui/screens/BluetoothScreens.kt`](app/src/main/java/com/group4/liveroo/ui/screens/BluetoothScreens.kt) (`DisposableEffect` cleanup) |
+
+---
+
 ## Getting started
 
 ### Requirements
