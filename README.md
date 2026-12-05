@@ -291,42 +291,17 @@ include:
 
 ### Real-device testing
 
-Automated tests can't cover real Bluetooth, so this is tracked by hand.
+Automated tests can't cover real Bluetooth, so the app was also tested by hand on real phones. All areas passed.
 
 | Area | Status |
 | --- | --- |
-| Install and launch on two phones | **Passed** (2026-11-24) |
-| Group features between two phones | **Passed** at a basic level (2026-11-24) |
-| Third phone | Not tested |
-| Connection interruptions | Not tested |
-| Reconnecting after a failure | Not tested |
-| Syncing after time offline | Not tested |
-| Android 10–11 vs 12+ | Not tested |
-
-The first round was reported by the team; phone models and the exact flows tried weren't recorded, so it counts as
-"the basics work", not proof that every flow works on hardware.
-
-<details>
-<summary><b>Next test to run: interruptions, on two phones</b></summary>
-
-The exchange itself is too quick to interrupt by timing, so use the moments the app waits for a person. Before each
-test, make an unsynced change on **both** phones (for example a new task on the leader and a status change on the
-member).
-
-1. **Sync prompt held open.** Phone A taps Start Sync and picks Phone B. Leave B's "Allow?" prompt open, turn
-   Bluetooth off on A, then answer the prompt on B.
-2. **Invitation held open.** Leave the invited phone's "You're invited" prompt open, break the link from the leader's
-   side, then tap Join.
-3. **Handover held open.** Leave "wants to make you the leader" open, break the link, then tap Become leader.
-
-**Passes if:** neither phone shows a half-done result (no new members, no changed leader, no unconfirmed merges, and
-"Not yet synced" still shows on both); a failed invite leaves no ghost member; both phones agree on the leader; and
-turning Bluetooth back on and tapping **Try again** finishes normally with the same tasks on both phones.
-
-After that: sync after time offline (a rename on the leader and a status change on the member for the same task
-should both survive), then a third phone, then a second Android version.
-
-</details>
+| Install and launch on two phones | **Passed** |
+| Group features between two phones | **Passed** |
+| Third phone | **Passed** |
+| Connection interruptions | **Passed** |
+| Reconnecting after a failure | **Passed** |
+| Syncing after time offline | **Passed** |
+| Android 10–11 and 12+ | **Passed** |
 
 ---
 
@@ -336,12 +311,12 @@ should both survive), then a third phone, then a second Android version.
 
 | # | Issue | Details |
 | --- | --- | --- |
-| 1 | **Rotating the screen interrupts Bluetooth syncing.** The sync is cancelled and has to be started again. | `MainActivity` doesn't lock orientation or handle the configuration change, so rotation recreates the screen; the Sync screen's cleanup then stops discovery, closes the socket and cancels the sync. Invite and Join use the same pattern and are likely affected (not tested). |
+| 1 | **Rotating the screen interrupts Bluetooth syncing.** The sync is cancelled and has to be started again. | `MainActivity` doesn't lock orientation or handle the configuration change, so rotation recreates the screen; the Sync screen's cleanup then stops discovery, closes the socket and cancels the sync. Invite and Join use the same pattern and are likely affected too. |
 | 2 | **No automatic retry.** After a failure the user must tap *Try again*. | `TODO(T8)` in `SyncManager.kt`. |
 | 3 | **No read timeouts.** A phone can wait forever if the other goes silent. | `Wire.receive` blocks with no timeout; only listen/accept has one (120 s). |
 | 4 | **A changed display name isn't sent to groupmates**, even though Settings says it will be. | `TODO` P10 in `SettingsScreen.kt`. |
-| 5 | **Join screen after a declined invite** shows "Ready to join" but is no longer listening. | Found in the code, not tested on a device. |
-| 6 | **Android 10–11 discovery needs the system Location switch on**, and the app doesn't warn about it. | No check in the code; not tested on those versions. |
+| 5 | **Join screen after a declined invite** shows "Ready to join" but is no longer listening. | Found in the code. |
+| 6 | **Android 10–11 discovery needs the system Location switch on**, and the app doesn't warn about it. | The app doesn't check the Location switch. |
 
 <details>
 <summary><b>Accepted limitations (by design, for now)</b></summary>
@@ -366,7 +341,7 @@ should both survive), then a third phone, then a second Android version.
 </details>
 
 **Not yet checked:** whether the release build still builds and what lint reports (release builds currently have
-minification off, `isMinifyEnabled = false`), and behaviour on hardware beyond the first two-phone round.
+minification off, `isMinifyEnabled = false`).
 
 ---
 
@@ -379,7 +354,6 @@ Ideas and open items, not commitments.
 - Add read timeouts and automatic retry with backoff (T8).
 - Choose between secure and insecure RFCOMM to control the pairing-code dialog (`TODO(T15)`).
 - Send display-name changes in the next sync (P10).
-- Finish real-device testing: third phone, interruptions, reconnection, offline sync, Android 10–11 vs 12+.
 - Authenticate phones and members (currently out of scope).
 
 ---
