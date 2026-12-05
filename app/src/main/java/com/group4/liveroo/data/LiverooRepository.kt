@@ -312,7 +312,7 @@ class LiverooRepository(
     }
 
     /**
-     * Merges what a groupmate sent (docs/MERGE_SPEC.md sections 2-4). Only groups in [allowedGroupIds] are looked at;
+     * Merges what a groupmate sent. Only groups in [allowedGroupIds] are looked at;
      * everything else in the message is refused. Per group: members first, then the leadership chain (whole-chain
      * order, never mixed), then each task register by register. The task rows the screens read are then rebuilt
      * from the merged registers, so a member leaving unassigns their tasks on every phone without any write of

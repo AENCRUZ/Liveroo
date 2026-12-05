@@ -16,7 +16,7 @@ fun MemberDto.toState() = MemberState(userId, displayName, joinedAt, leftAt, upd
 
 /**
  * The stored row for a task: the registers (what syncs) plus the flat columns the screens read, which are the
- * task's effective values under [chain] and the group's members (docs/MERGE_SPEC.md 4.4). Every write, local or
+ * task's effective values under [chain] and the group's members. Every write, local or
  * received, builds its row here, so the flat columns can never drift from the registers.
  */
 fun TaskRegisters.materialize(

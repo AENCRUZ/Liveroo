@@ -6,7 +6,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 /*
- * Data model for the merge design in docs/MERGE_SPEC.md (Step 1b: shape and serialization only).
+ * Data model for the merge design (Step 1b: shape and serialization only).
  * The merge, validity and effective-view rules arrive in later steps. Until then [project] is a naive
  * projection with no validity checks, and the existing last-write-wins merge still decides which row wins.
  */

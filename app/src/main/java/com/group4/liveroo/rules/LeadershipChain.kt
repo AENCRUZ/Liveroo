@@ -4,7 +4,7 @@ import com.group4.liveroo.data.model.LeaderEntry
 import com.group4.liveroo.data.model.Ver
 
 /*
- * Pure rules (no Room, no Android) from docs/MERGE_SPEC.md. Nothing here is wired into the repository or the
+ * Pure rules (no Room, no Android) for the leadership chain. Nothing here is wired into the repository or the
  * sync code yet; Steps 3 and 4 call these functions. Identities are self-asserted: none of this is authentication.
  */
 

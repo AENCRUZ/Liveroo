@@ -9,7 +9,7 @@ enum class TaskStatus { TODO, IN_PROGRESS, DONE }
  * dirty = true means "Not yet synced" (P7). It is set on every local change and
  * cleared after a sync that both phones confirmed.
  *
- * leaderChain is the JSON list of (leaderId, at) described in docs/MERGE_SPEC.md section 2;
+ * leaderChain is the JSON list of (leaderId, at);
  * leaderId is always its last entry (kept as a plain column for queries and screens).
  */
 @Entity(tableName = "groups")

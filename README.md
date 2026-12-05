@@ -180,8 +180,6 @@ version. They merge independently, so a rename on one phone and a status change 
 - Leaving a group unassigns your tasks on every phone.
 - Each group keeps a chain of its leaders, so a phone that missed a handover can learn it from any groupmate.
 
-Full design, reasoning and trade-offs: [`docs/MERGE_SPEC.md`](docs/MERGE_SPEC.md).
-
 ---
 
 ## Architecture
@@ -274,13 +272,9 @@ app/src/main/java/com/group4/liveroo/
 ├── bluetooth/                          Permissions, discovery, RFCOMM connect/accept
 └── sync/                               Message protocol, sync / invite / handover handshakes
 app/src/test/                           JVM unit tests (181 @Test methods)
-docs/                                   Merge and sync design (MERGE_SPEC.md), README screenshots
+docs/                                   README screenshots
 licenses/                               Font licences
 ```
-
-**Docs:** [`docs/MERGE_SPEC.md`](docs/MERGE_SPEC.md) is the one design document in the repo. It explains how merging
-and syncing work and why, and the code comments point to its sections. Everything else about the project is in this
-README.
 
 ---
 
@@ -368,8 +362,6 @@ should both survive), then a third phone, then a second Android version.
 - **Deleting a group is local only.** There is no delete-for-everyone.
 - **Both phones must run the same protocol version.**
 - **No cloud backup.** Everything lives on the phones, so sync often.
-
-Reasoning for each: [`docs/MERGE_SPEC.md`](docs/MERGE_SPEC.md).
 
 </details>
 

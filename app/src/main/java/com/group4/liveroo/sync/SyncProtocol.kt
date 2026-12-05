@@ -59,7 +59,7 @@ data class TaskDto(val id: String, val groupId: String, val registers: TaskRegis
 }
 
 /**
- * A leadership handover request, carried in the initiator's Hello (docs/MERGE_SPEC.md 2.3). [at] is the initiating
+ * A leadership handover request, carried in the initiator's Hello. [at] is the initiating
  * phone's time and becomes the timestamp of the new chain entry on both phones; [expectedEpoch] is the epoch the
  * initiator believes the group is at, so a stale view is refused.
  */
