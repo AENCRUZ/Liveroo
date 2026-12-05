@@ -11,3 +11,6 @@
 .kotlin/
 
 .git-old/
+
+# Local-only files
+/Claude outputs/

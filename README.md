@@ -274,14 +274,13 @@ app/src/main/java/com/group4/liveroo/
 ├── bluetooth/                          Permissions, discovery, RFCOMM connect/accept
 └── sync/                               Message protocol, sync / invite / handover handshakes
 app/src/test/                           JVM unit tests (181 @Test methods)
-docs/                                   Merge spec, device test log, redesign notes, screenshots
+docs/                                   Merge and sync design (MERGE_SPEC.md), README screenshots
 licenses/                               Font licences
 ```
 
-**Docs:** [`MERGE_SPEC.md`](docs/MERGE_SPEC.md) (merge and sync design) ·
-[`REAL_DEVICE_TESTING.md`](docs/REAL_DEVICE_TESTING.md) (hardware test status) ·
-[`REDESIGN_HANDOFF.md`](docs/REDESIGN_HANDOFF.md) and [`REDESIGN_ADDENDUM_01.md`](docs/REDESIGN_ADDENDUM_01.md) (UI
-redesign notes).
+**Docs:** [`docs/MERGE_SPEC.md`](docs/MERGE_SPEC.md) is the one design document in the repo. It explains how merging
+and syncing work and why, and the code comments point to its sections. Everything else about the project is in this
+README.
 
 ---
 
@@ -296,10 +295,44 @@ include:
   must end up identical;
 - tests for permissions, merge rules, invitations, leadership transfer and the message format.
 
-**Real devices.** Automated tests can't cover real Bluetooth. A first round on two phones (2026-11-24, see
-[`docs/REAL_DEVICE_TESTING.md`](docs/REAL_DEVICE_TESTING.md)) found that install, launch and basic group features work.
-Phone models and the exact flows tried weren't recorded. **Not yet tested on hardware:** a third phone, connection
-interruptions, reconnecting after a failure, syncing after time offline, and different Android versions.
+### Real-device testing
+
+Automated tests can't cover real Bluetooth, so this is tracked by hand.
+
+| Area | Status |
+| --- | --- |
+| Install and launch on two phones | **Passed** (2026-11-24) |
+| Group features between two phones | **Passed** at a basic level (2026-11-24) |
+| Third phone | Not tested |
+| Connection interruptions | Not tested |
+| Reconnecting after a failure | Not tested |
+| Syncing after time offline | Not tested |
+| Android 10–11 vs 12+ | Not tested |
+
+The first round was reported by the team; phone models and the exact flows tried weren't recorded, so it counts as
+"the basics work", not proof that every flow works on hardware.
+
+<details>
+<summary><b>Next test to run: interruptions, on two phones</b></summary>
+
+The exchange itself is too quick to interrupt by timing, so use the moments the app waits for a person. Before each
+test, make an unsynced change on **both** phones (for example a new task on the leader and a status change on the
+member).
+
+1. **Sync prompt held open.** Phone A taps Start Sync and picks Phone B. Leave B's "Allow?" prompt open, turn
+   Bluetooth off on A, then answer the prompt on B.
+2. **Invitation held open.** Leave the invited phone's "You're invited" prompt open, break the link from the leader's
+   side, then tap Join.
+3. **Handover held open.** Leave "wants to make you the leader" open, break the link, then tap Become leader.
+
+**Passes if:** neither phone shows a half-done result (no new members, no changed leader, no unconfirmed merges, and
+"Not yet synced" still shows on both); a failed invite leaves no ghost member; both phones agree on the leader; and
+turning Bluetooth back on and tapping **Try again** finishes normally with the same tasks on both phones.
+
+After that: sync after time offline (a rename on the leader and a status change on the member for the same task
+should both survive), then a third phone, then a second Android version.
+
+</details>
 
 ---
 
